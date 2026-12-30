@@ -164,11 +164,11 @@ STARS = 22;
 star_image = scaled("star.png");
 for (i = 0; i < STARS; i++) {
     stars[i].sprite = Sprite(star_image);
-    local.sx = X0 + Math.Random() * W;
-    local.sy = Y0 + Math.Random() * (hy - Y0) * 0.8;
+    local.sx = X0 + rand() * W;
+    local.sy = Y0 + rand() * (hy - Y0) * 0.8;
     stars[i].sprite.SetPosition(sx, sy, 1);
-    stars[i].phase = Math.Random() * 6.28;
-    stars[i].rate = 0.02 + Math.Random() * 0.05;
+    stars[i].phase = rand() * 6.28;
+    stars[i].rate = 0.02 + rand() * 0.05;
 }
 
 # floor lines moving toward the viewer
