@@ -1,0 +1,227 @@
+# phyOS "horizon" Plymouth theme: a neon grid floor running toward a striped
+# sun, with the phyOS logo cut out of the sun.
+
+Window.SetBackgroundTopColor(0.012, 0.004, 0.04);
+Window.SetBackgroundBottomColor(0.008, 0.0, 0.024);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+X0 = Window.GetX();
+Y0 = Window.GetY();
+u = Math.Min(W / 1920, H / 1080);
+cx = X0 + W / 2;
+hy = Y0 + H * 0.64;
+
+tc.red = 0.95; tc.green = 0.97; tc.blue = 1.0;
+dim.red = 0.95; dim.green = 0.6; dim.blue = 0.9;
+
+fun scaled(name) {
+    local.img = Image(name);
+    return img.Scale(img.GetWidth() * u, img.GetHeight() * u);
+}
+
+bg_image = Image("background.png");
+bg = Sprite(bg_image.Scale(W, H));
+bg.SetPosition(X0, Y0, -100);
+
+sun_image = scaled("sun.png");
+sun = Sprite(sun_image);
+sun.SetPosition(cx - sun_image.GetWidth() / 2, hy - sun_image.GetHeight() + 1, 5);
+
+# twinkling stars
+STARS = 22;
+star_image = scaled("star.png");
+for (i = 0; i < STARS; i++) {
+    stars[i].sprite = Sprite(star_image);
+    local.sx = X0 + Math.Random() * W;
+    local.sy = Y0 + Math.Random() * (hy - Y0) * 0.8;
+    stars[i].sprite.SetPosition(sx, sy, 1);
+    stars[i].phase = Math.Random() * 6.28;
+    stars[i].rate = 0.02 + Math.Random() * 0.05;
+}
+
+# floor lines moving toward the viewer
+LINES = 14;
+Z_FAR = 14;
+SPEED = 0.0045;
+line_image = Image("floor-line.png");
+floor_h = Y0 + H - hy;
+for (i = 0; i < LINES; i++) {
+    lines[i].sprite = Sprite();
+    lines[i].sprite.SetZ(2);
+}
+
+fun place_lines(t) {
+    for (i = 0; i < LINES; i++) {
+        local.ph = i / LINES + t * SPEED;
+        ph = ph - Math.Int(ph);
+        local.z = Z_FAR - ph * (Z_FAR - 1);
+        local.y = hy + floor_h / z;
+        local.lh = Math.Max(2, Math.Int(12 * u * 2.2 / (z + 1.2)));
+        lines[i].sprite.SetImage(line_image.Scale(W, lh));
+        lines[i].sprite.SetPosition(X0, y - lh / 2, 2);
+        lines[i].sprite.SetOpacity(Math.Min(1, ph * 3) * 0.9);
+    }
+}
+place_lines(0);
+
+# progress: a bright core that spreads along the horizon
+bar_image = Image("horizon-bar.png");
+bar = Sprite();
+bar.SetZ(6);
+progress_shown = -1;
+
+fun set_progress(p) {
+    if (p < 0.01)
+        p = 0.01;
+    if (Math.Abs(p - progress_shown) < 0.004)
+        return;
+    progress_shown = p;
+    local.bw = Math.Max(2, W * p);
+    local.bh = bar_image.GetHeight() * u;
+    bar.SetImage(bar_image.Scale(bw, bh));
+    bar.SetPosition(cx - bw / 2, hy - bh / 2, 6);
+}
+set_progress(0);
+if (Plymouth.GetMode() != "boot")
+    bar.SetOpacity(0);
+
+prompt_y = hy + 104 * u;
+msg_y = hy + 250 * u;
+cy = hy;
+
+panel_image = scaled("panel.png");
+panel = Sprite(panel_image);
+panel.SetPosition(cx - panel_image.GetWidth() / 2, prompt_y - 34 * u, 900);
+panel.SetOpacity(0);
+
+fun theme_prompt_active(on) {
+    panel.SetOpacity(on);
+}
+
+fun progress_callback(duration, progress) {
+    set_progress(progress);
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+frame = 0;
+fun refresh() {
+    frame++;
+    for (i = 0; i < STARS; i++)
+        stars[i].sprite.SetOpacity(0.25 + 0.75 * (0.5 + 0.5 * Math.Sin(frame * stars[i].rate + stars[i].phase)));
+    if (frame % 2)
+        return;
+    place_lines(frame);
+}
+Plymouth.SetRefreshFunction(refresh);
+
+#------------------------------------------------------------------------------
+# Messages and prompts (shared by the phyOS script themes)
+#
+# The theme part above sets: cx (horizontal centre), prompt_y (top of the
+# prompt block), msg_y (message line), u (scale), tc.{red,green,blue}
+# (text colour), dim.{red,green,blue} (secondary text) and the function
+# theme_prompt_active(on), which hides whatever the prompt would cover.
+#------------------------------------------------------------------------------
+
+entry_image = Image("entry.png");
+entry_image = entry_image.Scale(entry_image.GetWidth() * u, entry_image.GetHeight() * u);
+bullet_image = Image("bullet.png");
+bullet_image = bullet_image.Scale(bullet_image.GetWidth() * u, bullet_image.GetHeight() * u);
+
+message_sprite = Sprite();
+message_sprite.SetZ(1000);
+
+prompt.label = Sprite();
+prompt.label.SetZ(1001);
+prompt.entry = Sprite(entry_image);
+prompt.entry.SetZ(1001);
+prompt.entry.SetOpacity(0);
+prompt.text = Sprite();
+prompt.text.SetZ(1002);
+prompt.active = 0;
+prompt.bullets_shown = 0;
+
+entry_x = cx - entry_image.GetWidth() / 2;
+entry_y = prompt_y + 34 * u;
+prompt.entry.SetPosition(entry_x, entry_y, 1001);
+
+fun show_message(text) {
+    local.img = Image.Text(text, dim.red, dim.green, dim.blue);
+    message_sprite.SetImage(img);
+    message_sprite.SetPosition(cx - img.GetWidth() / 2, msg_y, 1000);
+    message_sprite.SetOpacity(1);
+}
+
+fun hide_message(text) {
+    message_sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);
+
+fun set_prompt_label(text) {
+    local.img = Image.Text(text, tc.red, tc.green, tc.blue);
+    prompt.label.SetImage(img);
+    prompt.label.SetPosition(cx - img.GetWidth() / 2, prompt_y, 1001);
+    prompt.label.SetOpacity(1);
+}
+
+fun open_prompt(text) {
+    if (!prompt.active)
+        theme_prompt_active(1);
+    prompt.active = 1;
+    set_prompt_label(text);
+    prompt.entry.SetOpacity(1);
+}
+
+fun close_prompt() {
+    prompt.active = 0;
+    prompt.label.SetOpacity(0);
+    prompt.entry.SetOpacity(0);
+    prompt.text.SetOpacity(0);
+    for (i = 0; i < prompt.bullets_shown; i++)
+        prompt.bullet[i].SetOpacity(0);
+    theme_prompt_active(0);
+}
+
+fun display_password(text, count) {
+    open_prompt(text);
+    prompt.text.SetOpacity(0);
+    local.step = bullet_image.GetWidth() * 0.9;
+    local.room = Math.Int((entry_image.GetWidth() - 80 * u) / step);
+    if (count > room)
+        count = room;
+    local.x0 = cx - (count * step) / 2;
+    local.y = entry_y + entry_image.GetHeight() / 2 - bullet_image.GetHeight() / 2;
+    for (i = 0; i < count; i++) {
+        if (!prompt.bullet[i])
+            prompt.bullet[i] = Sprite(bullet_image);
+        prompt.bullet[i].SetPosition(x0 + i * step, y, 1002);
+        prompt.bullet[i].SetOpacity(1);
+    }
+    for (i = count; i < prompt.bullets_shown; i++)
+        prompt.bullet[i].SetOpacity(0);
+    if (count > prompt.bullets_shown)
+        prompt.bullets_shown = count;
+}
+
+fun display_question(text, entry) {
+    open_prompt(text);
+    for (i = 0; i < prompt.bullets_shown; i++)
+        prompt.bullet[i].SetOpacity(0);
+    local.img = Image.Text(entry, tc.red, tc.green, tc.blue);
+    prompt.text.SetImage(img);
+    prompt.text.SetPosition(cx - img.GetWidth() / 2,
+                            entry_y + entry_image.GetHeight() / 2 - img.GetHeight() / 2, 1002);
+    prompt.text.SetOpacity(1);
+}
+
+fun display_normal() {
+    if (prompt.active)
+        close_prompt();
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayQuestionFunction(display_question);
+Plymouth.SetDisplayNormalFunction(display_normal);

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=phyOS Horizon
+Description=Neon grid running toward a striped sun with the phyOS logo cut out of it
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/horizon
+ScriptFile=/usr/share/plymouth/themes/horizon/horizon.script
